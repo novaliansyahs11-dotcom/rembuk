@@ -177,7 +177,7 @@ main{grid-column:2;display:flex;flex-direction:column;min-width:0;height:100dvh}
 .kode-atas span{margin-right:auto}
 .kode-atas button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 9px;border-radius:7px}
 .kode-atas button:hover{background:var(--sorot);color:var(--tinta)}
-.kode pre{margin:0;padding:12px 14px;overflow-x:auto}.kode code{font:.86rem/1.6 var(--mono);overflow-wrap:normal}
+.kode pre{margin:0;padding:12px 14px;overflow-x:auto}.kode code{font-variant-ligatures:none;font:.86rem/1.6 var(--mono);overflow-wrap:normal}
 .kartu-kanvas{display:flex;align-items:center;gap:14px;width:100%;max-width:440px;padding:14px 16px;border:1px solid var(--garis);border-radius:14px;background:var(--muka);text-align:left;margin-bottom:.85em;color:var(--nila)}
 .kartu-kanvas span{flex:1;min-width:0;color:var(--tinta);line-height:1.35}.kartu-kanvas small{display:block}
 .kartu-kanvas:hover{border-color:var(--nila)}

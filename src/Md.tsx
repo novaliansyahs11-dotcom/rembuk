@@ -5,7 +5,7 @@ import math from 'remark-math'
 import katex from 'rehype-katex'
 import highlight from 'rehype-highlight'
 import { Check, Copy, Download, FileText, Maximize2, Play } from 'lucide-react'
-import { TAMPIL, judulMeta, siapkanMd, unduh, namaFile, type Sumber } from './lib/inti.ts'
+import { TAMPIL, judulMeta, judulOtomatis, siapkanMd, unduh, namaFile, type Sumber } from './lib/inti.ts'
 import { salin } from './Umum.tsx'
 
 const isiTeks = (n: any): string => (n?.type === 'text' ? n.value : (n?.children ?? []).map(isiTeks).join(''))
@@ -17,7 +17,7 @@ function Kode({ node, children, buka }: { node: any; children: any; buka?: (k: {
   const kelas: string[] = [k?.properties?.className ?? []].flat()
   const bahasa = (kelas.find((c) => String(c).startsWith('language-')) ?? '').slice(9).toLowerCase()
   const kode = isiTeks(k).replace(/\n$/, '')
-  const judul = judulMeta(k?.data?.meta)
+  const judul = judulMeta(k?.data?.meta) ?? judulOtomatis(bahasa, kode)
   if (judul && buka) {
     return (
       <button className="kartu-kanvas" onClick={() => buka({ judul, bahasa, kode })}>

@@ -15,6 +15,10 @@ test('kanvas terbaca saat masih ditulis dan dengan pagar bersarang', () => {
   expect(k[0]).toMatchObject({ kode: '```js\n1\n```\nakhir', lengkap: true })
   expect(bacaKanvas('```js\nlet a\n```', 's')).toEqual([])
 })
+test('program panjang tanpa judul tetap jadi kanvas', () => {
+  const k = bacaKanvas('```jsx\n<h1 className="a">\n Hitung Hari\n</h1>\n' + 'x\n'.repeat(15) + '```', 's')
+  expect(k[0]).toMatchObject({ judul: 'Hitung Hari', lengkap: true, kunci: 's:0' })
+})
 test('rumus dan sumber diubah di luar kode saja', () => {
   const s = [{ judul: 'A', url: 'https://a.id/x' }]
   expect(siapkanMd('nilai \\(x^2\\) [1] `[1]`', s)).toBe('nilai $$x^2$$ [1](<https://a.id/x>) `[1]`')

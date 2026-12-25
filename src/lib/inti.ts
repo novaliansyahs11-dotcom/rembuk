@@ -72,22 +72,32 @@ export type Kanvas = { judul: string; bahasa: string; kode: string; simpul: stri
 export const TAMPIL = ['html', 'svg', 'mermaid', 'jsx', 'tsx', 'python', 'py', 'markdown', 'md', 'javascript', 'js']
 export const judulMeta = (meta?: string | null) => meta?.match(/judul=["“']([^"”']+)["”']/)?.[1]?.trim()
 
+/** Model kadang lupa memberi judul; program yang cukup panjang tetap dibuka sebagai kanvas. */
+export function judulOtomatis(bahasa: string, kode: string) {
+  if (!['html', 'svg', 'mermaid', 'jsx', 'tsx', 'python', 'py'].includes(bahasa) || kode.split('\n').length < 15) return undefined
+  const m = kode.match(/<title[^>]*>([^<{]{2,60})</i) ?? kode.match(/<h1[^>]*>\s*([^<{]{2,60}?)\s*</i)
+  return m?.[1].replace(/\s+/g, ' ').trim() || { html: 'Halaman web', svg: 'Gambar SVG', mermaid: 'Diagram', jsx: 'Aplikasi', tsx: 'Aplikasi' }[bahasa] || 'Program Python'
+}
+
 export function bacaKanvas(teks: string, simpul: string): Kanvas[] {
   const hasil: Kanvas[] = []
   let pagar = '', kini: Kanvas | null = null, isi: string[] = []
+  const masuk = (k: Kanvas, lengkap: boolean) => {
+    const kode = isi.join('\n'), judul = k.judul || judulOtomatis(k.bahasa, kode)
+    if (judul) hasil.push({ ...k, judul, kode, lengkap, kunci: `${simpul}:${hasil.length}` })
+  }
   for (const b of teks.split('\n')) {
     const m = b.match(/^\s{0,3}(`{3,}|~{3,})\s*(\S*)\s*(.*)$/)
     if (!pagar) {
       if (!m) continue
       pagar = m[1]; isi = []
-      const judul = judulMeta(`${m[2]} ${m[3]}`)
-      kini = judul ? { judul, bahasa: m[2].toLowerCase(), kode: '', simpul, lengkap: false, kunci: `${simpul}:${hasil.length}` } : null
+      kini = { judul: judulMeta(`${m[2]} ${m[3]}`) ?? '', bahasa: m[2].toLowerCase(), kode: '', simpul, lengkap: false, kunci: '' }
     } else if (m && m[1][0] === pagar[0] && m[1].length >= pagar.length && !m[2]) {
-      if (kini) hasil.push({ ...kini, kode: isi.join('\n'), lengkap: true })
+      if (kini) masuk(kini, true)
       pagar = ''; kini = null
     } else isi.push(b)
   }
-  if (kini) hasil.push({ ...kini, kode: isi.join('\n') })
+  if (kini) masuk(kini, false)
   return hasil
 }
 
