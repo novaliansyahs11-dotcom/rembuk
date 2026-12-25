@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { api, idBaru, jalur, urai, type Baris, type Data, type InfoModel, type Lampiran, type Pendapat, type Ruang, type Setelan, type Simpul, type Sumber } from './inti.ts'
+import { api, idBaru, jalur, pastikanSesi, urai, type Baris, type Data, type InfoModel, type Lampiran, type Pendapat, type Ruang, type Setelan, type Simpul, type Sumber } from './inti.ts'
 import { deltaText, pikirText, sseReader } from './sse.ts'
 
 export type Obrolan = { id: string; judul: string; ruang_id: string | null; versi: number; data: Data; sementara: boolean; sibuk?: { status: string; ctl: AbortController; simpul: string } }
@@ -113,6 +113,7 @@ const keKirim = (x: Simpul): Kirim => {
   return { role: x.peran, isi: [...dok, urai(x.isi).isi].join('\n\n'), gambar: x.peran === 'user' ? (x.lampiran ?? []).flatMap((l) => (l.jenis === 'gambar' ? [l.id] : [])) : [] }
 }
 async function alirkan(isi: Record<string, unknown>, signal: AbortSignal, pada: { status?: (t: string) => void; model?: (t: string) => void; teks: (t: string, pikir: string) => void }) {
+  await pastikanSesi()
   const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(isi), signal })
     .catch((e) => { throw (e as Error).name === 'AbortError' ? e : new Error('Tidak ada sambungan internet.') })
   if (!r.ok || !r.body) throw new Error(((await r.json().catch(() => null)) as any)?.error ?? 'AI tidak bisa dihubungi.')

@@ -9,11 +9,20 @@ export type Data = { simpul: Record<string, Simpul>; daun: string | null }
 export type Setelan = { nama: string; tentang: string; gaya: string; memoriAktif: boolean; memori: string[]; saran: boolean }
 export type Ruang = { id: string; jenis: 'proyek' | 'asisten'; nama: string; publik: boolean; tamu?: boolean; data: { ikon: string; keterangan: string; instruksi: string; pembuka: string[]; berkas: { nama: string; teks: string }[] } }
 export type Baris = { id: string; judul: string; sematkan: number; ruang_id: string | null; updated_at: string; slug: string | null }
-export type InfoModel = { router: 'aktif' | 'belum' | 'gagal' | 'memuat'; combo: string[]; cadangan: { id: string; nama: string; lihat: boolean }[] }
+export type InfoModel = { router: 'aktif' | 'belum' | 'gagal' | 'memuat'; combo: string[]; cadangan: { id: string; nama: string; lihat: boolean }[]; cari?: boolean }
 
 export const idBaru = () => crypto.randomUUID().replaceAll('-', '').slice(0, 20)
 
+let sesi: Promise<unknown> | undefined
+/** Memastikan akun tamu sudah ada sebelum menulis apa pun. */
+export function pastikanSesi() {
+  sesi ??= fetch('/api/tamu', { method: 'POST' }).then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => null) as any)?.error ?? 'Server sedang bermasalah.') }, () => { throw new Error('Tidak ada sambungan internet.') }).catch((e) => { sesi = undefined; throw e })
+  return sesi
+}
+
 export async function api<T = any>(jalur: string, opsi: { method?: string; isi?: unknown; mentah?: Blob; signal?: AbortSignal } = {}): Promise<T> {
+  const tulis = opsi.isi !== undefined || opsi.mentah || (opsi.method && opsi.method !== 'GET')
+  if (tulis && !['/kode/pakai', '/logout', '/akun'].includes(jalur)) await pastikanSesi()
   let r: Response
   try {
     r = await fetch(`/api${jalur}`, {

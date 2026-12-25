@@ -24,7 +24,7 @@ const CADANGAN = [
   { id: '@cf/openai/gpt-oss-120b', nama: 'GPT-OSS 120B', lihat: false, konteks: 250_000 },
   { id: '@cf/zai-org/glm-4.7-flash', nama: 'GLM 4.7 Flash', lihat: false, konteks: 250_000 },
 ]
-const MODEL_KECIL = '@cf/ibm-granite/granite-4.0-h-micro'
+const MODEL_KECIL = CADANGAN[0].id
 const MODEL_GAMBAR = '@cf/black-forest-labs/flux-1-schnell'
 
 class Salah extends Error {
@@ -124,6 +124,11 @@ app.get('/api/me', async (c) => {
     setelan: bacaSetelan(u?.setelan ?? '{}'),
     google: Boolean(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET),
   })
+})
+/** Dipanggil sekali sebelum tulisan pertama, supaya permintaan yang bersamaan tidak membuat dua akun tamu. */
+app.post('/api/tamu', async (c) => {
+  const u = await pastikanPengguna(c)
+  return c.json({ name: u.name, picture: u.picture, google: Boolean(u.google_sub) })
 })
 app.put('/api/setelan', async (c) => {
   const s = bacaSetelan(await body(c))
@@ -371,7 +376,7 @@ app.post('/api/gambar', async (c) => {
 // ---------- Tugas kecil ----------
 async function kecil(env: Env, sistem: string, isi: string, max_tokens = 80): Promise<string> {
   if (!env.AI) throw new Error('AI tidak terpasang')
-  const r = await (env.AI.run as any)(MODEL_KECIL, { messages: [{ role: 'system', content: sistem }, { role: 'user', content: isi }], max_tokens })
+  const r = await (env.AI.run as any)(MODEL_KECIL, { messages: [{ role: 'system', content: sistem }, { role: 'user', content: isi }], max_tokens, chat_template_kwargs: { enable_thinking: false } })
   return String(r?.response ?? r?.choices?.[0]?.message?.content ?? '').trim()
 }
 app.post('/api/judul', async (c) => {
@@ -393,14 +398,39 @@ function urlAman(s: string) {
     return u.href
   } catch { return null }
 }
-async function rss(url: string): Promise<Hasil[]> {
-  const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Rembuk/1.0)', 'accept-language': 'id,en;q=0.8' }, signal: AbortSignal.timeout(7000) })
-  if (!r.ok) return []
-  const x = await r.text()
-  const ambil = (b: string, t: string) => lepas(b.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1] ?? '')
-  return [...x.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 8).map((m) => ({
-    judul: ambil(m[1], 'title'), url: ambil(m[1], 'link'), cuplikan: [ambil(m[1], 'pubDate').slice(0, 16), lepas(ambil(m[1], 'description'))].filter(Boolean).join(' - ').slice(0, 400),
-  })).filter((h) => h.judul && urlAman(h.url))
+/** Pencarian lewat penyedia yang dipasang di 9Router (Tavily, Exa, Brave, dan lainnya). */
+let simpananCari: { pada: number; model: string } | undefined
+async function mesinCari(env: Env): Promise<string> {
+  if (!env.AI_API_KEY) return ''
+  if (simpananCari && Date.now() - simpananCari.pada < 300_000) return simpananCari.model
+  const r = await fetch(`${alamat(env)}/models/web`, { headers: { authorization: `Bearer ${env.AI_API_KEY}` }, signal: AbortSignal.timeout(20_000) })
+  if (!r.ok) { await r.body?.cancel(); return '' }
+  const d = await r.json<{ data?: { id: string; kind?: string; owned_by?: string }[] }>()
+  const m = (d.data ?? []).filter((x) => x.kind === 'webSearch').sort((x, y) => Number(y.owned_by === 'combo') - Number(x.owned_by === 'combo'))
+  simpananCari = { pada: Date.now(), model: m[0]?.id ?? '' }
+  return simpananCari.model
+}
+async function cariRouter(env: Env, q: string): Promise<Hasil[]> {
+  const model = await mesinCari(env)
+  if (!model) return []
+  const r = await fetch(`${alamat(env)}/search`, {
+    method: 'POST', headers: { authorization: `Bearer ${env.AI_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model, query: q, max_results: 8 }), signal: AbortSignal.timeout(20_000),
+  })
+  if (!r.ok) { console.warn('cari 9Router', r.status); await r.body?.cancel(); return [] }
+  const d = await r.json<any>()
+  return (Array.isArray(d.results) ? d.results : []).filter((x: any) => urlAman(x?.url)).map((x: any) => ({
+    judul: teks(x.title, 200) || x.url, url: x.url, cuplikan: [teks(x.published_at, 10), teks(x.snippet, 1500)].filter(Boolean).join(' - '), isi: teks(x.content, 5000) || undefined,
+  }))
+}
+/** Indeks berita terbuka GDELT, dipakai kalau 9Router belum punya mesin pencari. */
+async function berita(q: string): Promise<Hasil[]> {
+  const kata = q.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter((x) => x.length > 2 && !/^(yang|dan|hari|ini|itu|apa|berapa|untuk|dari|the|and|for|what|bagaimana|adalah|terbaru|saat)$/.test(x)).slice(0, 5)
+  if (!kata.length) return []
+  const r = await fetch(`https://api.gdeltproject.org/api/v2/doc/doc?${new URLSearchParams({ query: kata.join(' '), mode: 'artlist', format: 'json', maxrecords: '8', sort: 'hybridrel', timespan: '3months' })}`, { signal: AbortSignal.timeout(9000) })
+  const t = await r.text()
+  if (!t.startsWith('{')) { console.warn('GDELT', r.status, t.slice(0, 80)); return [] }
+  return (JSON.parse(t).articles ?? []).filter((x: any) => urlAman(x.url)).map((x: any) => ({ judul: teks(x.title, 200), url: x.url, cuplikan: `Terbit ${String(x.seendate).slice(0, 8)}` }))
 }
 async function wiki(q: string, bahasa: string): Promise<Hasil[]> {
   const r = await fetch(`https://${bahasa}.wikipedia.org/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', generator: 'search', gsrsearch: q, gsrlimit: '3', prop: 'extracts|info', exintro: '1', explaintext: '1', exchars: '1200', inprop: 'url' })}`,
@@ -441,17 +471,16 @@ app.post('/api/cari', async (c) => {
     tautan.forEach((t, i) => hasil.push({ judul: isi[i]?.judul || new URL(t).hostname, url: t, cuplikan: isi[i] ? '' : 'Halaman tidak bisa dibaca.', isi: isi[i]?.isi }))
   }
   if (q) {
-    const e = encodeURIComponent(q)
-    const [web, berita, id, en] = await Promise.all([
-      rss(`https://www.bing.com/search?format=rss&setlang=id&cc=ID&q=${e}`).catch(() => []),
-      rss(`https://news.google.com/rss/search?hl=id&gl=ID&ceid=ID:id&q=${e}`).catch(() => []),
-      wiki(q, 'id').catch(() => []), wiki(q, 'en').catch(() => []),
-    ])
-    const dalam = web.slice(0, 3)
+    let web = await cariRouter(c.env, q).catch(() => [] as Hasil[])
+    if (!web.length) {
+      const [b1, id, en] = await Promise.all([berita(q).catch(() => []), wiki(q, 'id').catch(() => []), wiki(q, 'en').catch(() => [])])
+      web = [...b1.slice(0, 5), ...id.slice(0, 2), ...en.slice(0, 2)]
+    }
+    const dalam = web.filter((h) => !h.isi && h.cuplikan.length < 700).slice(0, 3)
     const isi = await Promise.all(dalam.map((h) => bacaHalaman(h.url, 5000)))
     dalam.forEach((h, i) => { if (isi[i]) h.isi = isi[i]!.isi })
     const sudah = new Set(hasil.map((h) => h.url))
-    for (const h of [...web.slice(0, 6), ...berita.slice(0, 4), ...id.slice(0, 2), ...en.slice(0, 1)]) if (!sudah.has(h.url)) { sudah.add(h.url); hasil.push(h) }
+    for (const h of web) if (!sudah.has(h.url)) { sudah.add(h.url); hasil.push(h) }
   }
   return c.json({ q, hasil })
 })
@@ -465,7 +494,7 @@ async function daftarCombo(env: Env): Promise<string[]> {
   if (!r.ok) { await r.body?.cancel(); throw new Error(`HTTP ${r.status}`) }
   const d = await r.json<{ data?: { id: string; owned_by?: string }[] }>()
   const buang = env.SEMBUNYIKAN.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
-  const combo = (d.data ?? []).filter((m) => typeof m.id === 'string' && (m.owned_by === 'combo' || !m.id.includes('/')))
+  const combo = (d.data ?? []).filter((m) => typeof m.id === 'string' && m.owned_by === 'combo')
     .map((m) => m.id).filter((id) => !buang.some((x) => id.toLowerCase().includes(x)))
   simpananModel = { pada: Date.now(), combo: [...new Set(combo)] }
   return simpananModel.combo
@@ -473,7 +502,7 @@ async function daftarCombo(env: Env): Promise<string[]> {
 app.get('/api/model', async (c) => {
   const cadangan = CADANGAN.map(({ id, nama, lihat }) => ({ id, nama, lihat }))
   if (!c.env.AI_API_KEY) return c.json({ router: 'belum', combo: [], cadangan })
-  try { return c.json({ router: 'aktif', combo: await daftarCombo(c.env), cadangan }) } catch (e) {
+  try { return c.json({ router: 'aktif', combo: await daftarCombo(c.env), cadangan, cari: Boolean(await mesinCari(c.env).catch(() => '')) }) } catch (e) {
     console.warn('daftar model', e instanceof Error ? e.message : e)
     return c.json({ router: 'gagal', combo: [], cadangan })
   }
