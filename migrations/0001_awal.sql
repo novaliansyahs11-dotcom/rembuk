@@ -1,0 +1,13 @@
+CREATE TABLE users (id TEXT PRIMARY KEY, google_sub TEXT UNIQUE, name TEXT NOT NULL, picture TEXT, setelan TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE sessions (id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL);
+CREATE INDEX sessions_user ON sessions(user_id);
+CREATE TABLE oauth_states (state TEXT PRIMARY KEY, code_verifier TEXT NOT NULL, expires_at TEXT NOT NULL);
+CREATE TABLE kode_pindah (kode_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL);
+CREATE TABLE ruang (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, jenis TEXT NOT NULL, nama TEXT NOT NULL, data TEXT NOT NULL, publik INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL);
+CREATE INDEX ruang_owner ON ruang(owner_id, updated_at);
+CREATE TABLE obrolan (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, judul TEXT NOT NULL, data TEXT NOT NULL, versi INTEGER NOT NULL DEFAULT 1, sematkan INTEGER NOT NULL DEFAULT 0, ruang_id TEXT, updated_at TEXT NOT NULL);
+CREATE INDEX obrolan_owner ON obrolan(owner_id, updated_at);
+CREATE TABLE bagikan (slug TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, obrolan_id TEXT NOT NULL UNIQUE, judul TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE berkas (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, tipe TEXT NOT NULL, isi BLOB NOT NULL, publik INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+CREATE INDEX berkas_owner ON berkas(owner_id);
+CREATE TABLE rate_limits (key TEXT PRIMARY KEY, day TEXT NOT NULL, count INTEGER NOT NULL);

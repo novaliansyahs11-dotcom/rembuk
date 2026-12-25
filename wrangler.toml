@@ -1,0 +1,43 @@
+name = "rembuk"
+main = "worker.ts"
+compatibility_date = "2026-12-23"
+compatibility_flags = ["nodejs_compat"]
+preview_urls = false
+
+# Jangan menulis kunci rahasia di file ini. Pasang lewat dashboard Cloudflare (Settings > Variables and Secrets).
+# AI_API_KEY            = kunci 9Router
+# GOOGLE_CLIENT_SECRET  = opsional; tombol "Masuk dengan Google" baru muncul kalau ini terpasang
+[vars]
+ENVIRONMENT = "production"
+AI_BASE_URL = "https://my-9router-rr7x.onrender.com/v1"
+# Combo yang dipakai mode Otomatis. Boleh lebih dari satu, dipisah koma. Kosong = combo pertama di 9Router.
+COMBO_UTAMA = "soalguru"
+# Combo/model yang mengandung kata ini tidak ditampilkan (Mistral khusus untuk web animasi).
+SEMBUNYIKAN = "mistral, codestral"
+GOOGLE_CLIENT_ID = "738537896114-mjjkj8q6ggrrfhe83p5dmg5nd4q0ed83.apps.googleusercontent.com"
+# Batas per hari
+BATAS_ORANG = "80"
+BATAS_IP = "160"
+BATAS_TOTAL = "800"
+BATAS_GAMBAR = "10"
+
+[ai]
+binding = "AI"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/auth/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rembuk-db"
+database_id = "7d76259e-0d0e-4e60-b888-eda27aa22132"
+
+# Setiap hari jam 02.00 WIB: membersihkan sesi, kode, dan catatan batas yang kedaluwarsa
+[triggers]
+crons = ["0 19 * * *"]
+
+[observability]
+enabled = true
