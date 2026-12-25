@@ -32,7 +32,7 @@ try{await import(URL.createObjectURL(new Blob([${aman(kode)}],{type:'text/javasc
     case 'python': case 'py': return bungkus(`<style>${KONSOL}</style>`, `<pre id="o"></pre><div id="s">Menyiapkan Python, sekali saja sekitar 10 detik…</div><script type="module">
 import {loadPyodide} from 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs';
 const t=(x,e)=>{const d=document.createElement('div');if(e)d.className='e';d.textContent=x;o.append(d)};
-try{const p=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/',stdout:x=>t(x),stderr:x=>t(x,1),env:{MPLBACKEND:'agg'}});const k=${aman(kode)};await p.loadPackagesFromImports(k,{messageCallback:()=>{}});s.textContent='';
+try{const p=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/',stdout:x=>t(x),stderr:x=>t(x,1),env:{MPLBACKEND:'agg',PYTHONWARNINGS:'ignore'}});const k=${aman(kode)};await p.loadPackagesFromImports(k,{messageCallback:()=>{}});s.textContent='';
 await p.runPythonAsync(k);
 if(/matplotlib|seaborn/.test(k)){const g=(await p.runPythonAsync(\`
 import matplotlib.pyplot as _p, io as _i, base64 as _b
